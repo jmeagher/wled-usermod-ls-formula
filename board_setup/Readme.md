@@ -226,6 +226,27 @@ Playlists 43-45 alternate a star pattern with a tree pattern, 30 seconds each wi
 
 **Overlapping segments.** WLED draws every segment in id order and an *off* segment still paints black, which would blank an overlapping segment that is on. So every segment except the two whole strands uses blend mode Add (`"bm":2`; black adds nothing). Keep that when you add segments. Presets for these segments should be saved as API calls (`"o":true`, as the test presets are) so that loading one never rewrites the layout: a preset saved from the live state with `"sb":true` stores the whole layout and deletes any segment it does not list. Only the boot preset is saved that way. Segment limit on a C6 is 64.
 
+**`porch`**: two 100-LED WS2812 strands, each spiral-wrapped round a small Christmas tree beside the front door: "Left" on GPIO 18 (LEDs 0-99) is the tree left of the door, "Right" on GPIO 19 (LEDs 100-199) the tree right of it. Each strand starts at the **bottom** of its tree and spirals **up**, so the LED index is the height. The last 12 LEDs of each strand are extras draped down the back and are never lit.
+
+```sh
+board_setup/c6-install.sh all --name Porch --mdns wled-porch --ap-ssid wled-porch \
+  --strip type=ws2812,order=grb,pin=18,len=100 --strip type=ws2812,order=grb,pin=19,len=100
+board_setup/devices/porch/segments.py        # defaults to wled-porch.local; --host IP, --dry-run
+```
+
+`segments.py` reuses the backyard script's mechanisms (boot presets 1 and 2 keep the layout, Add blend on every sub-segment, API-call presets that name every segment, each write checked on the board so weak Wi-Fi is survived, the boot playlist set through `def.ps`) and is re-runnable. Set `USED_LEDS` (88) at its top to move the boundary between the tree and the extras.
+
+| Segments | LEDs | Notes |
+|---|---|---|
+| 0 `Left`, 1 `Right` | 0-87, 100-187 | the whole used strands (normal blend) |
+| `Left Bottom`, `Left Middle`, `Left Top` | 0-28, 29-58, 59-87 | height bands (thirds) of the left tree |
+| `Right Bottom`, `Right Middle`, `Right Top` | 100-128, 129-158, 159-187 | the same for the right tree |
+| `Left Back`, `Right Back` | 88-99, 188-199 | the extras: every preset sets them to solid black and no other segment covers them |
+
+Patterns are presets 100-109 in `board_setup/devices/porch/holiday.json`, in red, green, warm white and gold. They use only two kinds of motion: a slow, sparse fading twinkle (Colortwinkles, the effect the bar's "Birdie's Bar" strand uses, at a lower speed and density) and gradual colour shifts (Fade, Palette with *Animate Shift*, Aurora, Noise 2). No Twinklefox, Twinkleup, Fairytwinkle, Candle, Colorwaves or Breathe: they pulse, flicker or flash. Both trees show the same pattern, often with mirrored colours. Playlists, 30 seconds a pattern with a 2 second crossfade: **120** `Porch christmas` (every pattern; **the boot playlist**, its first step is preset 2 `Boot layout`), **121** `Porch calm` (warm white and gold, and the aurora), **122** `Porch red & green`.
+
+**Schedule**: lit from 4 PM until 6 AM US Central. `segments.py` turns on NTP (timezone index 5, US Central, daylight saving included) and sets two daily WLED timers: 16:00 starts playlist 120, 06:00 runs preset 130 `Lights off (night timer)` (`{"on":false}`). WLED timers fire only at their minute and are not checked at boot, and the boot playlist still powers the lights on, so a reboot or power cut between 6 AM and 4 PM leaves them lit until the next 6 AM. The board needs Wi-Fi/internet once after boot to get the time (a reboot is needed the first time NTP is enabled). Change `ON_HOUR`/`OFF_HOUR` in `segments.py` to move the window.
+
 ## Per-device effects
 
 A device can carry its own LS Formula effects and start in them. These live in `board_setup/devices/<name>/`: an `apply.sh` that uploads the formulas, saves presets and playlists, and sets the boot preset where the device has one.
